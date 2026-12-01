@@ -20,6 +20,13 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
   const [debouncedQuery, setDebouncedQuery] = useState(value);
   const [isOpen, setIsOpen] = useState(false);
 
+  // Sync external value changes when dropdown is closed
+  useEffect(() => {
+    if (!isOpen && value !== searchTerm) {
+      setSearchTerm(value);
+    }
+  }, [value, isOpen]);
+
   // 300ms debounce
   useEffect(() => {
     const handler = setTimeout(() => {
@@ -51,7 +58,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
 
   return (
     <div className="flex flex-col gap-1.5 w-full">
-      <label className="text-xs font-semibold font-mono text-ink-soft uppercase tracking-wider">
+      <label className="text-xs font-semibold font-sans text-ink-soft">
         {label}
       </label>
 
@@ -123,7 +130,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
                       </span>
                     ) : m.inference_available ? (
                       <span className="text-[11px] font-mono text-sage-deep bg-sage/20 px-1.5 py-0.5 rounded">
-                        API route
+                        Local GGUF
                       </span>
                     ) : (
                       <span className="text-[11px] font-mono text-ink-soft bg-paper px-1.5 py-0.5 rounded">
@@ -156,7 +163,7 @@ export const ModelPicker: React.FC<ModelPickerProps> = ({
             <div className="text-xs font-mono text-ink-soft flex items-center gap-2 flex-wrap">
               <span className="text-sage-deep font-semibold flex items-center gap-1">
                 <CheckCircle className="w-3.5 h-3.5" />
-                {selectedDetails.inference_route === "api" ? "available via API" : "local runner only"}
+                {selectedDetails.status_label || "Ready (local GGUF)"}
               </span>
               {selectedDetails.parameters && (
                 <>

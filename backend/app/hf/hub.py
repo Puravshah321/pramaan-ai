@@ -204,6 +204,12 @@ async def get_model_details(
             "parameters": int(matched_params_b * 1e9),
             "estimated_memory_gb": mem_info["estimated_memory_gb"],
             "license": "Apache-2.0",
+            "inference_route": "local",
+            "inference_available": True,
+            "status_label": "Ready (local GGUF)",
+            "route_reason": "Executed locally via llama-cpp-python GGUF runner.",
+            "available": True,
+            "library_name": "llama-cpp",
             "source": "local_registry",
         }
 
