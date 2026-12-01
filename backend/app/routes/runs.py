@@ -10,7 +10,7 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
-from sqlalchemy import desc, select
+from sqlalchemy import desc, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -372,6 +372,21 @@ async def get_run_events(id: str) -> StreamingResponse:
 
 @router.post("/{id}/cancel")
 async def cancel_run_endpoint(id: str, session: AsyncSession = Depends(get_db)) -> dict[str, Any]:
-    """Cancel an active benchmark run."""
+    """Cancel an active or orphaned benchmark run."""
     success = run_manager.cancel_run(id)
+    if not success:
+        # Handle runs stuck in pending/running whose task is no longer in memory
+        res = await session.execute(select(Run).where(Run.id == id))
+        run_obj = res.scalar_one_or_none()
+        if run_obj and run_obj.status in ("pending", "running"):
+            now = datetime.datetime.utcnow()
+            await session.execute(
+                update(Run).where(Run.id == id).values(status="cancelled", finished_at=now)
+            )
+            await session.execute(
+                update(Job).where(Job.run_id == id).values(status="cancelled", updated_at=now)
+            )
+            await session.commit()
+            await run_manager.broadcast(id, {"type": "cancelled", "run_id": id})
+            success = True
     return {"run_id": id, "cancelled": success}

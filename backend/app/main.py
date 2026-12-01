@@ -18,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db import init_db
+from app.jobs import cleanup_orphaned_runs, shutdown_active_runs
 from app.routes import (
     corpora,
     hardware,
@@ -38,7 +39,9 @@ from app.routes import (
 async def lifespan(app: FastAPI):
     settings.ensure_dirs()
     await init_db()
+    await cleanup_orphaned_runs()
     yield
+    await shutdown_active_runs()
 
 
 app = FastAPI(

@@ -59,9 +59,18 @@ frontend/dist/
 frontend/.vite/
 frontend/test-results/
 frontend/playwright-report/
+frontend/docs/
 test-results/
 playwright-report/
 *.local
+
+# Backups & Temp
+backup_*/
+SCRIPT.md
+*.log
+*.tmp
+*.bak
+*.orig
 
 # OS
 .DS_Store

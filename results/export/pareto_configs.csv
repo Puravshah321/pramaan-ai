@@ -1,3 +1,5 @@
 id,run_id,chunk_size,top_k,embedding_model,language_model,quantization,f1,em,recall_at_k,latency_p50,latency_p95,memory_mb,tokens_per_second,n
-cfg_132756bb,run_1d63f179,256,3,BAAI/bge-small-en-v1.5,Qwen/Qwen2.5-0.5B-Instruct,Q4_K_M,0.473,0.0,1.0,262.2,942.3,273.6,31.2,5
-cfg_5dac96fb,run_51207cd2,256,3,sentence-transformers/all-MiniLM-L6-v2,Qwen/Qwen2.5-0.5B-Instruct,none,0.614,0.2,1.0,503.9,583.8,942.1,20.5,5
+cfg_14b8f3a8,run_ddff57d7,256,1,BAAI/bge-small-en-v1.5,Qwen/Qwen2.5-0.5B-Instruct,q4_k_m,0.444,0.0,1.0,393.4,478.0,881.2,34.3,2
+cfg_cf028bc5,run_35e92b14,256,3,sentence-transformers/all-MiniLM-L6-v2,Qwen/Qwen2.5-0.5B-Instruct,Q4_K_M,0.451,0.033,0.967,1355.7,1827.9,906.3,17.3,30
+cfg_9314a6c9,run_1a195ec7,256,3,BAAI/bge-small-en-v1.5,Qwen/Qwen2.5-0.5B-Instruct,q4_k_m,0.465,0.0,1.0,1907.2,2130.8,3296.0,13.4,2
+cfg_706bd80d,run_fac17722,256,3,BAAI/bge-small-en-v1.5,Qwen/Qwen2.5-0.5B-Instruct,q4_k_m,0.485,0.0,1.0,2408.5,5121.9,298.6,8.2,3

@@ -283,28 +283,71 @@ async def execute_run_task(
         await run_manager.broadcast(run_id, {"type": "completed", "run_id": run_id})
 
     except asyncio.CancelledError:
+        now = datetime.datetime.utcnow()
         async with AsyncSessionLocal() as session:
             await session.execute(
-                update(Run).where(Run.id == run_id).values(status="cancelled")
+                update(Run).where(Run.id == run_id).values(status="cancelled", finished_at=now)
             )
             await session.execute(
-                update(Job).where(Job.run_id == run_id).values(status="cancelled")
+                update(Job).where(Job.run_id == run_id).values(status="cancelled", updated_at=now)
             )
             await session.commit()
         await run_manager.broadcast(run_id, {"type": "cancelled", "run_id": run_id})
 
     except Exception as e:
+        now = datetime.datetime.utcnow()
         async with AsyncSessionLocal() as session:
             await session.execute(
-                update(Run).where(Run.id == run_id).values(status="failed")
+                update(Run).where(Run.id == run_id).values(status="failed", finished_at=now)
             )
             await session.execute(
                 update(Job)
                 .where(Job.run_id == run_id)
-                .values(status="failed", error_message=str(e))
+                .values(status="failed", error_message=str(e), updated_at=now)
             )
             await session.commit()
         await run_manager.broadcast(run_id, {"type": "failed", "run_id": run_id, "error": str(e)})
+
+    finally:
+        run_manager.active_tasks.pop(run_id, None)
+        run_manager.cancelled_runs.discard(run_id)
+
+
+async def cleanup_orphaned_runs() -> int:
+    """Marks any runs/jobs left in 'running' or 'pending' from a previous server crash as failed."""
+    now = datetime.datetime.utcnow()
+    async with AsyncSessionLocal() as session:
+        res = await session.execute(
+            update(Run)
+            .where(Run.status.in_(["running", "pending"]))
+            .values(
+                status="failed",
+                is_valid=False,
+                invalid_reason="Interrupted by server restart",
+                finished_at=now,
+            )
+        )
+        await session.execute(
+            update(Job)
+            .where(Job.status.in_(["running", "pending"]))
+            .values(
+                status="failed",
+                error_message="Interrupted by server restart",
+                updated_at=now,
+            )
+        )
+        await session.commit()
+        return int(getattr(res, "rowcount", 0) or 0)
+
+
+async def shutdown_active_runs() -> None:
+    """Cancels any active background run tasks cleanly on server shutdown."""
+    tasks = list(run_manager.active_tasks.values())
+    for run_id, task in list(run_manager.active_tasks.items()):
+        run_manager.cancelled_runs.add(run_id)
+        task.cancel()
+    if tasks:
+        await asyncio.gather(*tasks, return_exceptions=True)
 
 
 async def stream_run_events(run_id: str) -> AsyncGenerator[str, None]:

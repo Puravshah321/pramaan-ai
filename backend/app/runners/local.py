@@ -225,16 +225,15 @@ def resolve_or_download_gguf(
             matched_meta = meta
             break
 
-    if is_embedding or (matched_meta and matched_meta.get("is_embedding")):
-        # Check for bge-small or minilm locally
-        bge_path = MODELS_DIR / "bge-small-en-v1.5-q4_k_m.gguf"
-        if bge_path.exists():
-            return str(bge_path)
-        filename = "bge-small-en-v1.5-q4_k_m.gguf"
-        repo_id = "CompendiumLabs/bge-small-en-v1.5-gguf"
-    elif matched_meta:
+    if matched_meta:
         repo_id = matched_meta["repo_id"]
         filename = matched_meta["files"].get(quant_key, matched_meta["default_file"])
+        target_path = MODELS_DIR / filename
+        if target_path.exists():
+            return str(target_path)
+    elif is_embedding:
+        filename = "bge-small-en-v1.5-q4_k_m.gguf"
+        repo_id = "CompendiumLabs/bge-small-en-v1.5-gguf"
     else:
         # Default to Qwen2.5-0.5B
         repo_id = "Qwen/Qwen2.5-0.5B-Instruct-GGUF"
