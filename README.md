@@ -78,15 +78,7 @@ First, the system splits all documents in the dataset into 256-word chunks with 
 
 Fourth, the 0.5 billion parameter Qwen model (with 4-bit quantization) reads those 3 chunks and generates a 36-token answer in **4,315.6 milliseconds**: *"According to the context provided, bartenders make an average hourly wage of $10.36 and an average yearly take-home pay of $21,550."* Finally, the scorer compares this to the reference answer (*"$21,550 per year | The average hourly wage for a bartender is $10.36 and the average yearly take-home is $21,550."*) and records **Recall@3 = 1.0**, **F1 = 0.529**, and **Exact Match = 0.0** (because the model wrote a full polite sentence instead of just the number).
 
-```mermaid
-flowchart LR
-    User["React Web App"] -->|Start Run & Live Stream| Server["FastAPI Backend"]
-    Server -->|256 words, 32 overlap| Chunk["Chunker"]
-    Chunk -->|67.6 ms| Embed["Local Embedder (384 dims)"]
-    Embed -->|0.17 ms| Search["Vector Search (Top 3)"]
-    Search -->|4315.6 ms| Gen["0.5B Local Generator (4-bit)"]
-    Gen -->|F1 0.529, Recall 1.0| Store[("SQLite Database")]
-```
+![Architecture for proposed local RAG](docs/images/architecture-local-rag.png)
 
 Across all 523 evaluated answers in our database, embedding takes an average of **128.3 milliseconds**, vector search takes **0.09 milliseconds**, and language model generation takes **2,034.6 milliseconds**—meaning generation accounts for **94.1 percent** of total wait time.
 
