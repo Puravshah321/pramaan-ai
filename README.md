@@ -19,6 +19,7 @@
   - [1. The Problem](#1-the-problem)
   - [2. Our Solution: Pramaan AI](#2-our-solution-pramaan-ai)
   - [3. How the System Works](#3-how-the-system-works)
+  - [Web Interface Walkthrough (All 7 Pages)](#web-interface-walkthrough-all-7-pages)
   - [4. How We Tested](#4-how-we-tested)
   - [5. The Experiments (1 to 7)](#5-the-experiments)
   - [6. All Configurations Compared](#6-all-configurations-compared)
@@ -85,13 +86,99 @@ Across all 523 evaluated answers in our database, embedding takes an average of 
 ![Request Time Breakdown](docs/figures/fig_04_time_breakdown.png)
 *Figure 2: Average time spent per stage across 523 evaluated answers. Takeaway: Language model generation dominates 94.1% of total latency.*
 
-The web interface has seven pages: **Home** (active setup and latest evidence card), **Guide** (plain-English glossary), **Models** (model testing, downloads, and dataset loading), **Benchmark** (Quick, Balanced, and Custom sweeps with live progress), **Results** (filterable scores, factor effects, and the reliability lab), **Recommend** (hardware-aware setup advisor), and **Try It** (interactive Q&A on uploaded PDFs).
+The web interface has seven pages—**Home**, **Guide**, **Models**, **Benchmark**, **Results**, **Recommend**, and **Try It**—walked through in detail below.
+
+---
+
+## Web Interface Walkthrough (All 7 Pages)
+
+Pramaan AI's frontend is a 7-page React application (`frontend/src/pages/`) running locally against the FastAPI backend. The top navigation bar stays pinned across all pages and displays the **Local mode** indicator, the currently active **Embedding / Language Model** pair, and a **?** button to reopen the 4-step guided tour or help drawer.
+
+### 1. Home (`/`) — Overview, Live Evidence & Quick Setup
+The **Home** page is the entry point for the platform. It summarizes what Pramaan AI does, shows live database activity, and lets you switch active models without leaving the landing page.
+- **Hero & Live Evidence Card:** Features direct action buttons (**Try it with your document** → `/try-it`, **Run a benchmark** → `/benchmark`) alongside a live evidence card showing a real retrieved chunk, question, generated answer, reliability score badge (e.g., `Uncertain (45%)`), and grounding reasons.
+- **Live Database Counters:** Displays real-time totals for documents indexed, questions answered, setups measured, and API calls made.
+- **Workflow Summary & Active Setup Switcher:** Breaks the workflow into four steps (**Pick → Measure → Compare → Trust**) and includes an inline **Change Active Setup** panel to swap the active embedding and language models.
+
+![Home Page](docs/images/home-desktop.png)
+*Home page: Hero with live retrieved-evidence preview card, active model indicator, and real-time database counters.*
+
+---
+
+### 2. Guide (`/guide`) — Architecture, Parameters & Glossary
+The **Guide** page is a built-in, plain-English reference for understanding how the local RAG pipeline works and how every metric is computed.
+- **1. What is RAG?:** An interactive 5-stage flow diagram (`User Query → Dense Embedder → Vector Index (FAISS / Top-K) → Language Model → Answer`).
+- **2. What each setting does:** Explains `Chunk size` (128–1024 words), `Retrieval Top-K` (1–10), quantization, and model size trade-offs.
+- **3. Understanding answer reliability:** Explains how the Logistic Regression detector separates grounded answers from likely hallucinations.
+- **4. What was really measured & 5. Technical glossary:** Documents metric provenance and provides a searchable glossary of RAG and benchmarking terms.
+
+![Guide Page](docs/images/guide-desktop.png)
+*Guide page: Visual 5-stage RAG pipeline diagram, parameter explanations, reliability overview, and searchable glossary.*
+
+---
+
+### 3. Models (`/models`) — Local GGUF Storage, Testing & Dataset Manager
+The **Models** page manages everything stored on disk—both local GGUF model weights and ingested evaluation datasets.
+- **Active Models & Storage:** Shows the currently loaded Embedding Model and Language Model with `Ready (local GGUF)` status, parameter count, estimated RAM, license, **Test Active Model** button, and **Save Setup** button.
+- **Offline Model Storage:** Lists all GGUF files in `data/models/` with model type (`Language` / `Embedding`), quantization (`Q4_K_M`, `Q8_0`, etc.), exact disk size, estimated RAM fit, readiness status, and `+ Compare` / download actions, alongside free disk space.
+- **Compare Models & Dataset Manager:** Lets you compare candidate Hugging Face models side by side, ingest public datasets into SQLite, preview rows, or upload custom documents.
+
+![Models Page](docs/images/models-desktop.png)
+*Models page: Active pipeline setup, local GGUF disk inventory with quantization and RAM fit, and model/dataset management.*
+
+---
+
+### 4. Benchmark (`/benchmark`) — Controlled Sweeps & Past Runs
+The **Benchmark** page is where you configure and launch repeatable local evaluation runs.
+- **Active Dataset Banner:** Displays the currently selected SQLite dataset (with question count) and a **Change / Import Dataset** link to `/models`.
+- **Step 1 — Choose benchmark scope:** Offers three modes: **Quick** (1 config · 20 questions), **Balanced** (4 configs · 50 questions), and **Custom** (factorial sweep across chunk size, Top-K, embedder, LLM, and quantization), plus **Advanced options** for question count and hardware memory limit.
+- **Step 2 & 3 — Check cost & run:** Calculates total configurations, total model calls, estimated runtime, and memory fit against your hardware budget before you click **Start benchmark run**.
+- **Past runs:** Tracks all historical and active runs with status badges, timestamps, and invalid/contaminated run flags.
 
 ![Benchmark Page](docs/images/benchmark-desktop.png)
-*Figure 3: The Benchmark page showing preset selection, hardware budget, and past runs. Takeaway: Users can launch controlled sweeps and monitor progress in real time.*
+*Benchmark page: Active dataset banner, Quick/Balanced/Custom sweep selector, pre-run cost and memory estimator, and run launcher.*
 
-![Results Page](docs/images/results-desktop.png)
-*Figure 4: The Results page displaying measured accuracy, latency, and memory across runs. Takeaway: Every number is traceable to a completed local run.*
+---
+
+### 5. Results (`/results`) — Pareto Frontier, Factor Effects & Reliability Lab
+The **Results** page analyzes all completed benchmark runs stored in SQLite across three dedicated views.
+- **Global Controls & Pareto Frontier Analysis:** Includes toggles to **Aggregate repeats** and **Show invalid runs**, plus an interactive scatter plot with selectable X/Y axes (e.g., `Latency p50 (ms)` vs. `F1 Accuracy`) that highlights Pareto-optimal configurations in orange.
+- **Tab 1 — Measured Configurations:** A filterable, sortable **Configuration Performance Table** comparing Dataset, Model, Embedder, Configuration, Repeats, F1 Score, Exact Match, Latency p50, and Peak Memory.
+
+![Results Page — Pareto Frontier & Configurations Table](docs/images/results-desktop.png)
+*Results page (Measured Configurations tab): Interactive Pareto frontier scatter plot and filterable configuration performance table.*
+
+- **Tab 2 — Single-Factor Effects:** Computes paired marginal deltas by holding all other variables constant, isolating the causal impact of Chunk Size (`512 vs 256`), Top-K (`k=3 vs k=1`), Quantization (`Q8_0 vs Q4_K_M`), Model Size, and Embedder.
+
+![Results Page — Single-Factor Effects](docs/images/results-factors-desktop.png)
+*Results page (Single-Factor Effects tab): Paired marginal deltas isolating the effect of each pipeline parameter.*
+
+- **Tab 3 — Reliability Lab:** Houses the **Reliability Detector Audit**, evaluated with question-split cross-validation to prevent context leakage, with a **Train checker on clean runs** button and AUROC/calibration metrics.
+
+![Results Page — Reliability Lab](docs/images/results-reliability-desktop.png)
+*Results page (Reliability Lab tab): Question-split cross-validated reliability detector audit and training controls.*
+
+---
+
+### 6. Recommend (`/recommend`) — Hardware-Aware Setup Advisor
+The **Recommend** page filters strictly measured, verified benchmark configurations to find the best setup for your target GPU or system RAM—without synthetic estimations.
+- **Step 1 — Target Hardware & Usable VRAM:** Auto-detects your host machine (e.g., `NVIDIA GeForce RTX 4050 Laptop GPU (6GB VRAM)` → `4.9 GB` usable budget) and provides searchable presets across **NVIDIA Consumer**, **Apple Silicon**, **NVIDIA Cloud**, **CPU / System RAM**, and **Custom Limits**.
+- **Latency & Priority Controls:** Lets you set a maximum latency target (in seconds) and choose an optimization priority (accuracy, speed, or balanced).
+- **Recommended Setup & Alternatives:** Highlights the top verified configuration that fits your memory and latency envelope, followed by ranked next-best alternatives.
+
+![Recommend Page](docs/images/recommend-desktop.png)
+*Recommend page: Auto-detected host GPU profile, searchable hardware presets, usable VRAM budget, and verified setup recommendations.*
+
+---
+
+### 7. Try It (`/try-it`) — Interactive Document Q&A & Grounding Audit
+The **Try It** page lets you test the RAG pipeline interactively on your own documents or sample passages and inspect how grounded each answer is.
+- **Step 1 — Choose and prepare document:** Pick a built-in **SQuAD v2** sample passage, **Upload (PDF, TXT, MD)**, or **Paste text**, then click **Prepare document** to chunk and index it locally.
+- **Step 2 — Ask a question:** Type any question (or pick suggested/test-topic prompts), adjust **Chunk size** and **Top-K**, and optionally toggle **Compare Mode** to run Configuration A and Configuration B side by side.
+- **Step 3 — Read answer & inspect grounding:** Displays the generated answer, reliability confidence badge, per-stage latency breakdown (embedding, vector search, generation), and the exact retrieved chunks used as context.
+
+![Try It Page](docs/images/try-it-desktop.png)
+*Try It page: Document source selector (SQuAD v2 sample, file upload, or pasted text), question input with A/B compare mode, and grounding inspection.*
 
 ---
 
